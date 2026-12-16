@@ -81,6 +81,10 @@ class Purge
     /** @return string[] */
     private static function categoryUrls(int $categoryId): array
     {
+        if (class_exists('mindstellar\\cache\\PurgeUrls')) {
+            return array_merge(array(self::sitemap()), \mindstellar\cache\PurgeUrls::category($categoryId));
+        }
+
         return array(
             osc_base_url(),
             self::sitemap(),
@@ -100,6 +104,11 @@ class Purge
         }
         if ($userId > 0) {
             $urls[] = osc_user_public_profile_url($userId);
+        }
+
+        // Core 7.3 puts the language in the URL: it lists every language version itself.
+        if (class_exists('mindstellar\\cache\\PurgeUrls')) {
+            return array_merge($urls, \mindstellar\cache\PurgeUrls::item($item));
         }
 
         if (!empty($item['s_title'])) {
@@ -124,6 +133,9 @@ class Purge
         $page = Page::getInstance()->findByPrimaryKey($id);
         if (!$page || empty($page['pk_i_id'])) {
             return array();
+        }
+        if (class_exists('mindstellar\\cache\\PurgeUrls')) {
+            return \mindstellar\cache\PurgeUrls::page($page);
         }
 
         if (!osc_rewrite_enabled()) {
