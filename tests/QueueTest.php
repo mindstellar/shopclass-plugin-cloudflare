@@ -253,4 +253,27 @@ foreach (array('item', 'page', 'search') as $GLOBALS['page']) {
 }
 $check('ttl: listing, static and other pages each get their own time', $ttls === array(Plugin::ttlItem(), Plugin::ttlStatic(), Plugin::ttlListing()) && count(array_unique($ttls)) === 3, json_encode($ttls));
 
+// ── many listings deleted in one request
+function osc_base_url() { return 'https://x/'; }
+function osc_search_url($p) { return 'https://x/c' . $p['sCategory']; }
+function osc_user_public_profile_url($id) { return 'https://x/u' . $id; }
+function osc_item_url_from_item($item) { return 'https://x/i' . $item['pk_i_id']; }
+function osc_get_locales() { return array(array('pk_c_code' => 'en_US')); }
+$delete = static function (int $n): void {
+    for ($i = 1; $i <= $n; $i++) {
+        Purge::onItemDeleted(array('pk_i_id' => $i, 'fk_i_category_id' => 7, 'fk_i_user_id' => 9, 's_title' => 'T'));
+    }
+};
+$reset();
+$delete(3);
+$check('deletes: nothing is sent while they run', $fake->calls === array(), json_encode($fake->calls));
+Purge::sendDeleted();
+$check('deletes: one call with every address once', $fake->calls === array('urls:https://x/,https://x/sitemapindex.xml,https://x/c7,https://x/u9,https://x/i1,https://x/i2,https://x/i3'), json_encode($fake->calls));
+Purge::sendDeleted();
+$check('deletes: they are sent only once', count($fake->calls) === 1);
+$reset();
+$delete(Purge::DELETED_URL_LIMIT);
+Purge::sendDeleted();
+$check('deletes: a big bulk delete purges the whole zone', $fake->calls === array('everything'), json_encode($fake->calls));
+
 exit($fail ? 1 : 0);

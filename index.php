@@ -116,7 +116,9 @@ function cf_purge_item_array($item)
 
 function cf_purge_item_deleted($itemId, $item = null)
 {
-    Purge::onItem(is_array($item) ? $item : (int)$itemId);
+    if (is_array($item)) {
+        Purge::onItemDeleted($item);
+    }
 }
 
 function cf_purge_item_id($itemId)

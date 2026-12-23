@@ -28,6 +28,11 @@ if (!defined('ABS_PATH')) {
 class Purge
 {
     public const PURGE_ALL_COOLDOWN = 60;
+    /** More addresses than this after a bulk delete: purge the whole zone in one call. */
+    public const DELETED_URL_LIMIT = 300;
+
+    /** @var array<string,true> addresses of listings deleted in this request */
+    private static array $deletedUrls = array();
 
     /** @param array|int $itemOrId full item array (create/edit/delete) or an id (state changes). */
     public static function onItem($itemOrId): void
@@ -40,6 +45,29 @@ class Purge
             return;
         }
         self::deliver(self::itemUrls($item));
+    }
+
+    /** Collected and sent once at the end, as deleting a user or category deletes many listings. */
+    public static function onItemDeleted(array $item): void
+    {
+        if (!self::active() || empty($item['pk_i_id'])) {
+            return;
+        }
+        if (self::$deletedUrls === array()) {
+            register_shutdown_function(array(self::class, 'sendDeleted'));
+        }
+        self::$deletedUrls += array_fill_keys(array_filter(self::itemUrls($item)), true);
+    }
+
+    public static function sendDeleted(): void
+    {
+        $urls              = array_keys(self::$deletedUrls);
+        self::$deletedUrls = array();
+        if (count($urls) > self::DELETED_URL_LIMIT) {
+            self::onPurgeAll();
+        } else {
+            self::deliver($urls);
+        }
     }
 
     public static function onCategory(int $categoryId): void

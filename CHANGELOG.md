@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Deleting many listings at once sends one purge at the end, not one per listing.
+
 ## 1.3.1
 
 ### Fixed
